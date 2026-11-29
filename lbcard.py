@@ -66,6 +66,7 @@ h2{font-size:15px;font-weight:800;letter-spacing:.12em;color:#9fc7b6;text-transf
 """
 
 
+ME_NAME = [""]  # set by track.py: my Roblox name, for my row
 THEME = {"accent": "", "label": ""}  # set by track.py from TRACK_ACCENT / TRACK_LABEL
 
 
@@ -134,6 +135,14 @@ def build_board(d, heads, sh, board, emoji):
                     f'<div class="mid"><div class="nm">{e(p["name"])} {you}{mv}</div>'
                     f'<div class="sub">{e(gap)} {tag}</div><div class="spd">{spd}</div></div>'
                     f'<div class="val">{e(val)}<small>{e(unit)}</small></div></div>')
+    mo = d.get("me_off")
+    if mo:  # I'm below the rows the site shares: my real place as the next row
+        of = f"of {mo['of']:,}" if mo.get("of") else ""
+        rows.append(f'<div class="gap">· · · {max(mo["rank"] - 6, 0)} more · · ·</div>')
+        rows.append(f'<div class="row me"><div class="rk" style="background:#ffffff14;color:#d7d7e3;font-size:{13 if mo["rank"] >= 100 else 17}px">{mo["rank"]}</div>'
+                    f'{av(ME_NAME[0], heads, 44)}<div class="mid"><div class="nm">{e(ME_NAME[0])} <span class="you">YOU</span></div>'
+                    f'<div class="sub">{e(mo["line"])}</div><div class="spd"><div class="sp none">{e(mo["note"])}</div></div></div>'
+                    f'<div class="val" style="font-size:18px">{e(of)}</div></div>')
     ends = f'<span class="chip end">⏳ ends in {e(d["left"])}</span>' if d.get("left") else ""
     clan = f'<span class="chip end">{e(d["clan"])}</span>' if d.get("clan") else ""
     speed_note = f'<span class="chip">bars = {e(d["win"])} average speed</span>' if d.get("win") else ""
@@ -167,10 +176,6 @@ def build_analysis(d, heads):
             grid += (f'<div class="pr{" me" if is_me else ""}"><span class="n">{place}</span>{av(name, heads, 26)}'
                      f'<span class="nm2">{e(name)}</span>{mv}</div>')
         secs.append(f'<h2>\U0001F52E Final top 10 at this pace</h2><div class="grid">{grid}</div>')
-    if not A["checks"] and d.get("story"):  # not on the shown board (or no endgame): my own lines go first
-        lines = "".join(f'<div class="ln"><div class="t">{bold(l)}</div></div>'
-                        for l in d["story"])
-        secs.insert(0, f'<h2>🎯 You</h2><div class="box">{lines}</div>')
     if A["news"]:
         nw = "".join(f'<div class="ln"><span class="em">{ic}</span>{av(n, heads, 32)}<div class="t"><b>{e(n)}</b> {e(t)}</div>'
                      f'<div class="r">{e(r)}</div></div>' for ic, n, t, r in A["news"])

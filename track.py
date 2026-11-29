@@ -563,17 +563,9 @@ def climb_lines(now_utc):
     """Plain lines about how my place and the entry mark moved. Only measured values, never guessed."""
     cur, last = OFFBOARD["rank"], OFFBOARD["last"]
     hist = place_history(now_utc)
-    ev = OFFBOARD.get("events")
     out = []
-    if ev is not None:  # my profile's own counter: a real per-hour rate for me
-        eo = next((h for h in hist if h[0] >= 0.6 and h[3] is not None), None)
-        if eo:
-            out.append(f"⛏️ **{sh(ev - eo[3])}** Event Breakables in the last {hm(eo[0])} "
-                       f"(**{sh((ev - eo[3]) / eo[0])}/h**) · {sh(ev)} total on your profile")
-        else:
-            out.append(f"⛏️ {sh(ev)} Event Breakables on your profile: the per-hour rate shows from the next check")
     if not hist:
-        return out + ["First check: climbing speed shows from the next one."]
+        return ["First check: climbing speed shows from the next one."]
     one = next((h for h in hist if h[0] >= 0.6), None)   # about an hour ago
     if one:
         d = one[1] - cur
@@ -591,6 +583,25 @@ def climb_lines(now_utc):
         if g > 0:
             out.append(f"The #{last['rank']} mark grows by about **{sh(g)}/h**, so you need more than that per hour just to keep up with it.")
     return out
+
+
+def climb_short(now_utc):
+    """(line, note) for my row on the board picture, from measured places only."""
+    cur, last = OFFBOARD["rank"], OFFBOARD["last"]
+    hist = place_history(now_utc)
+    one = next((h for h in hist if h[0] >= 0.6), None)
+    if one:
+        d = one[1] - cur
+        line = (f"📈 up {d} place{'s' if d != 1 else ''}" if d > 0 else
+                f"📉 down {-d} place{'s' if d != -1 else ''}" if d < 0 else "➡️ same place") + f" in {hm(one[0])}"
+    else:
+        line = "climb shows from the next check"
+    ref = next((h for h in hist if h[0] >= 2.6), None) or one
+    if ref and ref[2] is not None and (last["value"] - ref[2]) > 0:
+        note = f"#50 mark grows {sh((last['value'] - ref[2]) / ref[0])}/h"
+    else:
+        note = "your count isn't shared below #50"
+    return line, note
 
 
 def prepare(now_utc, cur_rows, cur_by, prev_row, prev_by, pp_by, pp_row, trend=None):
@@ -894,6 +905,11 @@ def discord_message(now_utc, *args, **kw):
     if WAR.get("tag"):  # clan war: rewards go by clan place, so show my clan too
         d["clan"] = (f"🛡️ {WAR['tag']} clan #{WAR['rank']} · {sh(WAR.get('points') or 0)} pts"
                      + (f" · you {WAR['share']:g}%" if WAR.get("share") is not None else ""))
+    if OFFBOARD.get("rank") and not WAR.get("tag"):
+        line, note = climb_short(now_utc)
+        d["me_off"] = {"rank": OFFBOARD["rank"], "of": OFFBOARD.get("of"), "line": line, "note": note}
+    if WAR.get("tag"):
+        pass
     elif OFFBOARD.get("rank"):  # below the top 50: only my place is known
         d["clan"] = f"📍 you #{OFFBOARD['rank']}" + (f" of {OFFBOARD['of']:,}" if OFFBOARD.get("of") else "")
     rows = []
@@ -935,8 +951,9 @@ def discord_message(now_utc, *args, **kw):
     try:
         import lbcard
         lbcard.THEME.update(accent=ACCENT, label=LABEL)
+        lbcard.ME_NAME[0] = ME
         A = d["A"]
-        names = ({p["name"] for p in d["players"]} | {x for p in A["passes"] for x in (p["lo"], p["hi"])}
+        names = ({p["name"] for p in d["players"]} | ({ME} if d.get("me_off") else set()) | {x for p in A["passes"] for x in (p["lo"], p["hi"])}
                  | {f[1] for f in A["final"]} | {n[1] for n in A["news"]})
         heads = headshots(sorted(names))
         pngs = lbcard.render([lbcard.build_board(d, heads, sh, BOARD, EMOJI), lbcard.build_analysis(d, heads)])
