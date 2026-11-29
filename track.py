@@ -286,6 +286,8 @@ def connect():
     CREATE TABLE IF NOT EXISTS rows2(
       snapshot_id INTEGER, rank INTEGER, name TEXT, raw TEXT,
       value REAL, unit TEXT, is_me INTEGER);
+    CREATE TABLE IF NOT EXISTS me_place(
+      ts_utc TEXT, place INTEGER, total INTEGER, cutoff REAL);
     """)
     return con
 
@@ -541,6 +543,43 @@ def _names(xs):
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+def place_history(now_utc):
+    """[(hours ago, place, cutoff value)] from my saved places, newest first (this check not saved yet)."""
+    try:
+        con = sqlite3.connect(DB)
+        rs = con.execute("SELECT ts_utc, place, cutoff FROM me_place ORDER BY ts_utc DESC LIMIT 400").fetchall()
+        con.close()
+    except sqlite3.Error:
+        return []
+    return [((now_utc - datetime.fromisoformat(t)).total_seconds() / 3600, pl, cu) for t, pl, cu in rs]
+
+
+def climb_lines(now_utc):
+    """Plain lines about how my place and the entry mark moved. Only measured values, never guessed."""
+    cur, last = OFFBOARD["rank"], OFFBOARD["last"]
+    hist = place_history(now_utc)
+    if not hist:
+        return ["First check: climbing speed shows from the next one."]
+    out = []
+    one = next((h for h in hist if h[0] >= 0.6), None)   # about an hour ago
+    if one:
+        d = one[1] - cur
+        out.append((f"📈 up **{d}** place{'s' if d != 1 else ''}" if d > 0 else
+                    f"📉 down **{-d}** place{'s' if d != -1 else ''}" if d < 0 else "➡️ same place")
+                    + f" in the last {hm(one[0])} (#{one[1]} → #{cur})")
+    old = next((h for h in hist if h[0] >= 2.6), None)   # about 3 hours ago
+    if old and old is not one:
+        d = old[1] - cur
+        out.append(f"Last {hm(old[0])}: {'up' if d > 0 else 'down' if d < 0 else 'no change,'} "
+                   f"{abs(d) if d else ''} place{'s' if abs(d) != 1 else ''}".replace("  ", " ").rstrip())
+    ref = old or one
+    if ref and ref[2] is not None:
+        g = (last["value"] - ref[2]) / ref[0]
+        if g > 0:
+            out.append(f"The #{last['rank']} mark grows by about **{sh(g)}/h**, so you need more than that per hour just to keep up with it.")
+    return out
+
+
 def prepare(now_utc, cur_rows, cur_by, prev_row, prev_by, pp_by, pp_row, trend=None):
     """Everything the report says, as plain data + text lines.
     All judgements (tags, who passes whom, projections) use each player's average speed over the
@@ -727,8 +766,9 @@ def prepare(now_utc, cur_rows, cur_by, prev_row, prev_by, pp_by, pp_row, trend=N
         lb = OFFBOARD["last"]
         of = f" of {OFFBOARD['of']:,}" if OFFBOARD.get("of") else ""
         story.append(f"\U0001F4CD **{ME}** is **#{OFFBOARD['rank']}**{of}. The site only shares counts for the "
-                     f"top {len(cur_rows)}, so your speed shows once you're in it. To get in, pass "
+                     f"top {len(cur_rows)}, so your own count isn't shown. To get in, pass "
                      f"#{lb['rank']} **{lb['name']}** at **{sh(lb['value'])}**.")
+        story += climb_lines(now_utc)
     elif not me:
         story.append(f"\U0001F50D **{ME}** isn't in the {len(cur_rows)} ranks I could load - I'll look again next check.")
     else:
@@ -1011,6 +1051,10 @@ def main(quiet_fail=False):
         print("trend failed:", e)
         trend = None
     save(con, now, rows)
+    if OFFBOARD.get("rank"):  # my place and the last shown row's value, so climbing speed can be worked out
+        con.execute("INSERT INTO me_place VALUES (?,?,?,?)", (now.isoformat(), OFFBOARD["rank"],
+                    OFFBOARD.get("of"), OFFBOARD["last"]["value"]))
+        con.commit()
     msg = build_report(now, rows, cur_by, prev_row, prev_by, pp_by, pp_row)
     try:
         embed, png = discord_message(now, rows, cur_by, prev_row, prev_by, pp_by, pp_row, trend=trend)
