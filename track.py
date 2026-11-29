@@ -214,10 +214,11 @@ def fetch_api_board():
     OFFBOARD.clear()
     if not find_me(rows):
         try:
-            rk = _api(f"r=player&id={my_uid()}")["player"].get("ranks") or {}
+            pl = _api(f"r=player&id={my_uid()}")["player"]
+            rk = pl.get("ranks") or {}
             if rk.get(BOARD_ID + "Info"):
                 OFFBOARD.update(rank=int(rk[BOARD_ID + "Info"]), of=rk.get(BOARD_ID + "InfoTotal"),
-                                last=rows[-1])
+                                last=rows[-1], events=(pl.get("stats") or {}).get("EventBreakables"))
         except Exception as e:
             print("my profile failed:", str(e)[:120])
     print(f"board {BOARD_ID}: {len(rows)} rows, me: {find_me(rows)}, off board: {OFFBOARD.get('rank')}")
@@ -289,6 +290,10 @@ def connect():
     CREATE TABLE IF NOT EXISTS me_place(
       ts_utc TEXT, place INTEGER, total INTEGER, cutoff REAL);
     """)
+    try:  # my profile's own Event Breakables counter (the site's board count isn't shared below the top 50)
+        con.execute("ALTER TABLE me_place ADD COLUMN events REAL")
+    except sqlite3.OperationalError:
+        pass
     return con
 
 
@@ -547,20 +552,28 @@ def place_history(now_utc):
     """[(hours ago, place, cutoff value)] from my saved places, newest first (this check not saved yet)."""
     try:
         con = sqlite3.connect(DB)
-        rs = con.execute("SELECT ts_utc, place, cutoff FROM me_place ORDER BY ts_utc DESC LIMIT 400").fetchall()
+        rs = con.execute("SELECT ts_utc, place, cutoff, events FROM me_place ORDER BY ts_utc DESC LIMIT 400").fetchall()
         con.close()
     except sqlite3.Error:
         return []
-    return [((now_utc - datetime.fromisoformat(t)).total_seconds() / 3600, pl, cu) for t, pl, cu in rs]
+    return [((now_utc - datetime.fromisoformat(t)).total_seconds() / 3600, pl, cu, ev) for t, pl, cu, ev in rs]
 
 
 def climb_lines(now_utc):
     """Plain lines about how my place and the entry mark moved. Only measured values, never guessed."""
     cur, last = OFFBOARD["rank"], OFFBOARD["last"]
     hist = place_history(now_utc)
-    if not hist:
-        return ["First check: climbing speed shows from the next one."]
+    ev = OFFBOARD.get("events")
     out = []
+    if ev is not None:  # my profile's own counter: a real per-hour rate for me
+        eo = next((h for h in hist if h[0] >= 0.6 and h[3] is not None), None)
+        if eo:
+            out.append(f"⛏️ **{sh(ev - eo[3])}** Event Breakables in the last {hm(eo[0])} "
+                       f"(**{sh((ev - eo[3]) / eo[0])}/h**) · {sh(ev)} total on your profile")
+        else:
+            out.append(f"⛏️ {sh(ev)} Event Breakables on your profile: the per-hour rate shows from the next check")
+    if not hist:
+        return out + ["First check: climbing speed shows from the next one."]
     one = next((h for h in hist if h[0] >= 0.6), None)   # about an hour ago
     if one:
         d = one[1] - cur
@@ -1052,8 +1065,9 @@ def main(quiet_fail=False):
         trend = None
     save(con, now, rows)
     if OFFBOARD.get("rank"):  # my place and the last shown row's value, so climbing speed can be worked out
-        con.execute("INSERT INTO me_place VALUES (?,?,?,?)", (now.isoformat(), OFFBOARD["rank"],
-                    OFFBOARD.get("of"), OFFBOARD["last"]["value"]))
+        con.execute("INSERT INTO me_place (ts_utc, place, total, cutoff, events) VALUES (?,?,?,?,?)",
+                    (now.isoformat(), OFFBOARD["rank"], OFFBOARD.get("of"), OFFBOARD["last"]["value"],
+                     OFFBOARD.get("events")))
         con.commit()
     msg = build_report(now, rows, cur_by, prev_row, prev_by, pp_by, pp_row)
     try:
