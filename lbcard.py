@@ -81,6 +81,11 @@ def _css():
             .replace("#121a17", dark(.07)).replace("#0b0f0d", dark(.025)))
 
 
+def bold(text):
+    """**x** -> <b>x</b>, everything else escaped."""
+    return re.sub(r"[*][*](.+?)[*][*]", "<b>" + chr(92) + "1</b>", e(text))
+
+
 def _page(body):
     return f'<!doctype html><html><head><meta charset="utf-8"><style>{_css()}</style></head><body>{body}</body></html>'
 
@@ -162,6 +167,10 @@ def build_analysis(d, heads):
             grid += (f'<div class="pr{" me" if is_me else ""}"><span class="n">{place}</span>{av(name, heads, 26)}'
                      f'<span class="nm2">{e(name)}</span>{mv}</div>')
         secs.append(f'<h2>\U0001F52E Final top 10 at this pace</h2><div class="grid">{grid}</div>')
+    if not A["checks"] and d.get("story"):  # not on the shown board (or no endgame): my own lines go first
+        lines = "".join(f'<div class="ln"><div class="t">{bold(l)}</div></div>'
+                        for l in d["story"])
+        secs.insert(0, f'<h2>🎯 You</h2><div class="box">{lines}</div>')
     if A["news"]:
         nw = "".join(f'<div class="ln"><span class="em">{ic}</span>{av(n, heads, 32)}<div class="t"><b>{e(n)}</b> {e(t)}</div>'
                      f'<div class="r">{e(r)}</div></div>' for ic, n, t, r in A["news"])
