@@ -63,6 +63,7 @@ h2{font-size:15px;font-weight:800;letter-spacing:.12em;color:#9fc7b6;text-transf
 .up{color:#3ddc97;font-weight:800;font-size:12px}.dn{color:#f87171;font-weight:800;font-size:12px}.eq{color:#6b7d75;font-size:12px}
 .ok{color:#3ddc97;font-weight:800}.no{color:#f87171;font-weight:800}
 .note{color:#9aaba4;font-size:13px;margin-top:8px;position:relative}
+.hg{font-size:13px;font-weight:800;color:#4ade80;margin-top:1px}.hg.z{color:#9a9ab0}
 """
 
 
@@ -96,6 +97,16 @@ def av(name, heads, size=40):
     if u:
         return f'<img class="av" style="width:{size}px;height:{size}px" src="{e(u)}">'
     return f'<div class="av" style="width:{size}px;height:{size}px;font-size:{size // 2.4:.0f}px">{e((name or "?")[0].upper())}</div>'
+
+
+def hour_txt(p, d, sh):
+    """Small green line under a player's total: what they gained since the last check."""
+    h = p.get("hour")
+    if h is None:
+        return ""
+    hrs = d.get("hours") or 1
+    span = "last hr" if hrs <= 1.5 else f"last {hrs:.0f}h"
+    return f'<div class="hg{" z" if h <= 0 else ""}">{("+" + e(sh(h))) if h > 0 else "+0"} {span}</div>'
 
 
 def build_board(d, heads, sh, board, emoji):
@@ -134,7 +145,7 @@ def build_board(d, heads, sh, board, emoji):
                     f'<div class="rk" style="background:{bg};color:{fg}">{p["rank"]}</div>{av(p["name"], heads, 44)}'
                     f'<div class="mid"><div class="nm">{e(p["name"])} {you}{mv}</div>'
                     f'<div class="sub">{e(gap)} {tag}</div><div class="spd">{spd}</div></div>'
-                    f'<div class="val">{e(val)}<small>{e(unit)}</small></div></div>')
+                    f'<div class="val">{e(val)}<small>{e(unit)}</small>{hour_txt(p, d, sh)}</div></div>')
     mo = d.get("me_off")
     if mo:  # I'm below the rows the site shares: my real place as the next row
         of = f"of {mo['of']:,}" if mo.get("of") else ""
@@ -145,6 +156,8 @@ def build_board(d, heads, sh, board, emoji):
                     f'<div class="val" style="font-size:18px">{e(of)}</div></div>')
     ends = f'<span class="chip end">⏳ ends in {e(d["left"])}</span>' if d.get("left") else ""
     clan = f'<span class="chip end">{e(d["clan"])}</span>' if d.get("clan") else ""
+    if d.get("clan_gain"):
+        clan += f'<span class="chip" style="color:#4ade80;background:rgba(74,222,128,.14);border:1px solid rgba(74,222,128,.5);font-weight:800">{e(d["clan_gain"])}</span>'
     speed_note = f'<span class="chip">bars = {e(d["win"])} average speed</span>' if d.get("win") else ""
     return _page(f'''<div class="card">
  <div class="top"><div class="tag">{e(THEME.get("label") or "LEADERBOARD")}</div><div class="when">{e(d["date"])} · {e(d["time"])}</div></div>

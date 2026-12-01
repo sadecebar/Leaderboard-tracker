@@ -289,6 +289,8 @@ def connect():
       value REAL, unit TEXT, is_me INTEGER);
     CREATE TABLE IF NOT EXISTS me_place(
       ts_utc TEXT, place INTEGER, total INTEGER, cutoff REAL);
+    CREATE TABLE IF NOT EXISTS clan_pts(
+      ts_utc TEXT, tag TEXT, points REAL);
     """)
     try:  # my profile's own Event Breakables counter (the site's board count isn't shared below the top 50)
         con.execute("ALTER TABLE me_place ADD COLUMN events REAL")
@@ -687,6 +689,7 @@ def prepare(now_utc, cur_rows, cur_by, prev_row, prev_by, pp_by, pp_row, trend=N
             bits.append(f"{win} avg {sh(a)}/h")
         d["delta"] = " · ".join(bits)
         d["avg"] = a
+        d["hour"] = g[0] if g is not None else None  # points gained since the last check
         players.append(d)
     if hidden > 0 and len(players) > SHOW_N:
         players[SHOW_N]["hidden_before"] = hidden
@@ -895,7 +898,8 @@ def prepare(now_utc, cur_rows, cur_by, prev_row, prev_by, pp_by, pp_row, trend=N
     return {"time": f"{local:%H:%M}", "sub": sub, "players": players, "color": color, "foot": foot,
             "title": title, "story": story, "verdict": verdict, "race": race, "win": win,
             "left": dhm(T) if T else "", "now": now_utc.isoformat(), "A": A,
-            "date": f"{local:%a %d %b}", "me_rank": me["rank"] if me else None}
+            "date": f"{local:%a %d %b}", "me_rank": me["rank"] if me else None,
+            "hours": hours}
 
 
 def discord_message(now_utc, *args, **kw):
@@ -905,6 +909,8 @@ def discord_message(now_utc, *args, **kw):
     if WAR.get("tag"):  # clan war: rewards go by clan place, so show my clan too
         d["clan"] = (f"🛡️ {WAR['tag']} clan #{WAR['rank']} · {sh(WAR.get('points') or 0)} pts"
                      + (f" · you {WAR['share']:g}%" if WAR.get("share") is not None else ""))
+        if WAR.get("gain") is not None:  # what the whole clan made since the last check
+            d["clan_gain"] = f"+{sh(WAR['gain'])} " + ("this hour" if WAR["gain_h"] <= 1.5 else f"in {WAR['gain_h']:.0f}h")
     if OFFBOARD.get("rank") and not WAR.get("tag"):
         line, note = climb_short(now_utc)
         d["me_off"] = {"rank": OFFBOARD["rank"], "of": OFFBOARD.get("of"), "line": line, "note": note}
@@ -1081,6 +1087,18 @@ def main(quiet_fail=False):
         print("trend failed:", e)
         trend = None
     save(con, now, rows)
+    if WAR.get("tag") and WAR.get("points") is not None:  # my clan's points, so its gain per hour can be shown
+        try:
+            old = con.execute("SELECT ts_utc, points FROM clan_pts WHERE tag=? ORDER BY ts_utc DESC LIMIT 1",
+                              (WAR["tag"],)).fetchone()
+            if old:
+                h = (now - datetime.fromisoformat(old["ts_utc"])).total_seconds() / 3600
+                if 0.3 <= h <= 3.5:
+                    WAR["gain"], WAR["gain_h"] = float(WAR["points"]) - old["points"], h
+            con.execute("INSERT INTO clan_pts VALUES (?,?,?)", (now.isoformat(), WAR["tag"], float(WAR["points"])))
+            con.commit()
+        except Exception as ex:
+            print("clan gain failed:", str(ex)[:100])
     if OFFBOARD.get("rank"):  # my place and the last shown row's value, so climbing speed can be worked out
         con.execute("INSERT INTO me_place (ts_utc, place, total, cutoff, events) VALUES (?,?,?,?,?)",
                     (now.isoformat(), OFFBOARD["rank"], OFFBOARD.get("of"), OFFBOARD["last"]["value"],
