@@ -20,11 +20,13 @@
 
 | Date | Update |
 |---|---|
-| **29 Nov 2026** | 📈 Thanksgiving Breakables: below the top 50 the site doesn't share your count, so the tracker now follows your **place** hour by hour ("up 17 places in the last hour") and how fast the #50 mark grows |
+| **1 Dec 2026** | 💬 **AI assistant:** a ready prompt you paste into any AI chat, tell it what you want, and it sets the tracker up for you step by step (see the bottom of this page) |
+| **1 Dec 2026** | 📈 The board shows what each player gained in the last hour, and on the Clan War what your clan made that hour |
+| **29 Nov 2026** | 📈 Boards where you're below the top 50: the site doesn't share your count there, so the tracker follows your **place** hour by hour ("up 17 places in the last hour") and how fast the #50 mark grows |
 | **27 Nov 2026** | ⏱️ Clan War back to **every hour**: the site only updates war points about once an hour, so half-hour reports showed "no gain" |
-| **27 Nov 2026** | 🎨 Each tracker has its own color, badge and header line, so the war and Thanksgiving posts are easy to tell apart (`TRACK_ACCENT`, `TRACK_LABEL`, `TRACK_HEADER`) |
-| **27 Nov 2026** | 🦃 Also tracking **Thanksgiving Breakables** every hour, as a second tracker (`breakables.yml`). Below the top 50 it shows your place and what it takes to get in |
-| **27 Nov 2026** | ⚔️ Now tracking **Clan War #3**, every **30 minutes**: your place even outside the top 100, plus your clan's place and points |
+| **27 Nov 2026** | 🎨 Each tracker has its own color, badge and header line, so posts from two trackers in one channel are easy to tell apart (`TRACK_ACCENT`, `TRACK_LABEL`, `TRACK_HEADER`) |
+| **27 Nov 2026** | 🧩 Any board the site's API shares can be tracked (`TRACK_SOURCE` = `board`), and you can run several trackers side by side, one workflow file each (see `breakables.yml` for an example). Below the top 50 it shows your place and what it takes to get in |
+| **27 Nov 2026** | ⚔️ **Clan War** support: your place even outside the top 100, plus your clan's place and points |
 | **27 Nov 2026** | 🤖 **Want your own?** Send the repo link to any AI chatbot and ask it to set it up: there's now a step-by-step guide written for it |
 | **26 Nov 2026** | 🔁 Discord posts are retried if Discord hiccups, with a text report as backup, so no hour is ever silently missing |
 | **26 Nov 2026** | 🖼️ The hourly report is now **two pictures**: the board (top 5 + you, with Roblox avatars and speed bars) and a 12-hour analysis |
@@ -90,8 +92,8 @@ Everything board-specific lives in **one block** at the top of `.github/workflow
 | `TRACK_SOURCE` | `war` | `war` = a Clan War board, read from the site's API (finds you even below #100, and shows your clan); `board` = a board from the site's API by `TRACK_BOARD_ID` (top 50, plus your place if you're below it); `page` = any other tab |
 | `TRACK_BOARD_ID` | `TgBreakables` | only for `board`: the board's id in the site's API |
 | `TRACK_ACCENT` | `#f59e0b` | color of the pictures and the Discord post (empty = green) |
-| `TRACK_LABEL` | `🦃 THANKSGIVING` | badge in the corner of the pictures (empty = LEADERBOARD) |
-| `TRACK_HEADER` | `🦃 **BREAKABLES** 🦃` | a line of text above each post (optional) |
+| `TRACK_LABEL` | `🏆 MY EVENT` | badge in the corner of the pictures (empty = LEADERBOARD) |
+| `TRACK_HEADER` | `🏆 **MY EVENT** 🏆` | a line of text above each post (optional) |
 | `TRACK_EVERY_MIN` | `30` | how often to report, in minutes (`60` = hourly) |
 | `STOP_AT` | `2026-12-04T19:00:00+01:00` | when the event ends (sends a final message, then stops) |
 
@@ -120,6 +122,33 @@ You don't need to know how to code. Open any AI chatbot (ChatGPT, Claude, Gemini
 > **"I want this set up for me. Please guide me step by step."**
 
 The chatbot reads the guide below and walks you through it, one click at a time. It takes about 10 minutes, it's free, and you don't need a PC running: everything runs on GitHub.
+
+### 💬 Or just copy this prompt
+
+Paste the whole block below into any AI chat (ChatGPT, Claude, Gemini…) and **then write what you want** underneath it, for example *"I want to follow the Clan War, I'm called Bob123, it ends Friday 19:00 Stockholm time."* The AI asks for anything missing, then tells you exactly what to click and which lines to change. It also works later, when you want to change something ("make it blue", "report every 30 minutes", "track another board too").
+
+```text
+You are my setup assistant for a free Discord tracker for the Roblox game Pets Universe.
+Repo: https://github.com/sadecebar/Leaderboard-tracker (if you can browse, open it and read the section "Setup guide for AI assistants" first).
+
+WHAT IT DOES
+Every hour a GitHub Actions job reads a leaderboard on https://petsuniverse.org/players and posts two pictures to a Discord channel: the top 5 plus me, with each player's gain since the last check, a 12-hour average speed bar, who passes whom and an endgame prediction. For the Clan War it also shows my clan's place, points and what it made this hour. It runs for free on GitHub, nothing has to stay open on my phone or PC.
+
+WHAT I NEED FROM YOU
+Help me set up my own copy, step by step. I am not technical and may be on a phone.
+1. Ask me these, ONE question at a time: (a) what I want to track: the Clan War, or another leaderboard (the exact tab name on the players page); (b) my Roblox username exactly as the board shows it; (c) when the event ends (date, time, my time zone) or never; (d) how often to report (hourly is best: the site updates war points only about once an hour); (e) optional: a color, a badge text and a header line for the Discord posts.
+2. Then give me the final values for the settings block at the top of .github/workflows/track.yml: TRACK_BOARD, TRACK_TITLE, TRACK_EMOJI, TRACK_USER, TRACK_SOURCE ("war" for a Clan War board, "board" for a board the site's API shares plus TRACK_BOARD_ID such as TgBreakables, "page" for any other tab), TRACK_DB (a NEW file name like data/mine.db), TRACK_EVERY_MIN, TRACK_ACCENT, TRACK_LABEL, TRACK_HEADER, TRACK_MIN_EXP ("0" = off) and STOP_AT (format YYYY-MM-DDTHH:MM:SS+01:00, the last part is my time zone offset; empty = never stop).
+3. Walk me through, one step at a time, waiting for me to say "done": make a free GitHub account; Fork the repo (keep it PUBLIC); create a Discord webhook (Channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL); add it in my fork under Settings, Secrets and variables, Actions, New repository secret, named exactly DISCORD_WEBHOOK_URL; edit the settings block with the pencil icon and Commit changes; open the Actions tab, enable workflows, then Actions, tracker-runner, Run workflow with "preview" ticked to get a test post.
+
+RULES
+- NEVER ask me to paste my webhook URL into this chat. It is a password; it only goes into the GitHub secret box.
+- Don't tell me to edit any .py file. Everything is set in the workflow file and the secret.
+- The repo must stay public (free unlimited Actions minutes). Secrets stay private.
+- Use exact button names and keep each step short. If I get an error, ask me to read it to you, then fix it.
+
+MY REQUEST:
+(write here what you want)
+```
 
 ### 📋 Setup guide for AI assistants
 
@@ -153,11 +182,11 @@ The chatbot reads the guide below and walks you through it, one click at a time.
    | `TRACK_TITLE` | a short name for the title, e.g. `Coins` → "Coins leaderboard" |
    | `TRACK_EMOJI` | any emoji |
    | `TRACK_USER` | their Roblox name |
-   | `TRACK_DB` | a **new** file name, e.g. `data/coins.db`. The existing `data/tracker.db` is the original owner's history, so never reuse it |
-   | `STOP_AT` | the end time as `YYYY-MM-DDTHH:MM:SS+01:00`. The `+01:00` is the time zone offset: Stockholm in winter is `+01:00`, New York in winter is `-05:00`. Use `""` (empty) if the board never ends. **The value in the file is the original owner's event; change it. If it's in the past, the tracker stops at once.** |
-   | `TRACK_SOURCE` | `"war"` for a Clan War board (the tab named "Clan War #…"), otherwise `"page"` |
-| `TRACK_EVERY_MIN` | how often to report: `"60"` hourly, `"30"` every half hour |
-| `TRACK_MIN_EXP` | a safety check that it read the right board: the #1 player's value must be at least 10 to this power. If unsure, set `"0"` to turn the check off |
+   | `TRACK_DB` | a **new** file name, e.g. `data/coins.db`. Any `.db` file already in `data/` is history that came with the fork, so never reuse it |
+   | `STOP_AT` | the end time as `YYYY-MM-DDTHH:MM:SS+01:00`. The `+01:00` is the time zone offset: Stockholm in winter is `+01:00`, New York in winter is `-05:00`. Use `""` (empty) if the board never ends. **The value in the file is just an example; change it. If it's in the past, the tracker stops at once.** |
+   | `TRACK_SOURCE` | `"war"` for a Clan War board (the tab named "Clan War #…"); `"board"` for a board the site's API shares (also set `TRACK_BOARD_ID`, e.g. `TgBreakables`); otherwise `"page"` |
+   | `TRACK_EVERY_MIN` | how often to report: `"60"` hourly, `"30"` every half hour |
+   | `TRACK_MIN_EXP` | a safety check that it read the right board: the #1 player's value must be at least 10 to this power. If unsure, set `"0"` to turn the check off |
 
 **Enable and start it**
 - In the fork, open the **Actions** tab. GitHub disables workflows in forks, so click **"I understand my workflows, go ahead and enable them"**.
